@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYNERGY Visualisation</title>
+<style>
+  :root{--bg:#0d1117;--panel:#151b23;--border:#2a323d;--text:#e6edf3;--muted:#8b98a5;--accent:#4f8ff7;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;}
+  header{height:48px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--border);}
+  header h1{font-size:15px;margin:0;font-weight:600;}
+  .tabs{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;}
+  .tabs button{padding:6px 18px;background:#0d1117;color:var(--muted);border:none;font-size:13px;cursor:pointer;}
+  .tabs button.on{background:var(--accent);color:#fff;font-weight:600;}
+  main{position:relative;height:calc(100% - 48px);}
+  #graph{position:absolute;inset:0;width:100%;height:100%;border:0;}
+  #readme{position:absolute;inset:0;overflow-y:auto;background:var(--bg);display:none;}
+  #readme .doc{max-width:860px;margin:0 auto;padding:28px 24px 80px;line-height:1.6;font-size:15px;}
+  .doc h1{font-size:28px;margin-top:0;} .doc h2{margin-top:2em;padding-bottom:.3em;border-bottom:1px solid var(--border);}
+  .doc a{color:var(--accent);} .doc img{max-width:100%;border:1px solid var(--border);border-radius:8px;}
+  .doc table{border-collapse:collapse;width:100%;margin:1em 0;font-size:14px;}
+  .doc th,.doc td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top;}
+  .doc th{background:var(--panel);}
+  .doc blockquote{margin:1em 0;padding:8px 16px;border-left:4px solid var(--accent);background:var(--panel);color:var(--muted);}
+  .doc code{background:var(--panel);padding:2px 5px;border-radius:4px;} .doc hr{border:0;border-top:1px solid var(--border);}
+</style>
+</head>
+<body>
+<header>
+  <h1>SYNERGY Visualisation</h1>
+  <div class="tabs"><button id="t-graph" class="on">Graph</button><button id="t-readme">README</button></div>
+</header>
+<main>
+  <iframe id="graph" src="dataset_network.html" title="Dataset network"></iframe>
+  <div id="readme"><div class="doc" id="doc">Loading…</div></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+  const g = document.getElementById('graph'), r = document.getElementById('readme');
+  function show(which){
+    const isGraph = which !== 'readme';
+    // the graph stays laid out (just hidden) so it keeps its size and positions
+    g.style.visibility = isGraph ? 'visible' : 'hidden';
+    r.style.display = isGraph ? 'none' : 'block';
+    document.getElementById('t-graph').classList.toggle('on', isGraph);
+    document.getElementById('t-readme').classList.toggle('on', !isGraph);
+    history.replaceState(null, '', isGraph ? '#graph' : '#readme');
+  }
+  document.getElementById('t-graph').onclick = () => show('graph');
+  document.getElementById('t-readme').onclick = () => show('readme');
+  fetch('README.md').then(x => x.text()).then(md => {
+    document.getElementById('doc').innerHTML = marked.parse(md);
+  }).catch(() => { document.getElementById('doc').textContent = 'Could not load README.md.'; });
+  show(location.hash === '#readme' ? 'readme' : 'graph');
+</script>
+</body>
+</html>
