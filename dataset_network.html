@@ -86,7 +86,7 @@
 <div id="title"><h1>Dataset Network</h1><div class="sub"><span id="total-n"></span> datasets · lines = shared data type, organism or topic</div></div>
 <div id="match-count"><span class="n" id="match-n"></span> / <span id="total-n2"></span> <span id="match-unit">datasets shown</span></div>
 <div id="legend"></div>
-<div id="hint">Drag: move and keep in place · Scroll to zoom · Click: details · Shift-click: pick for export · Double-click: open GEO</div>
+<div id="hint">Drag · Scroll to zoom · Click: details · Shift-click: pick for export · Double-click: open GEO</div>
 
 <div id="info">
   <button class="close" onclick="closeInfo()">&times;</button>
@@ -103,7 +103,6 @@
   </div>
   <input id="search" type="text" placeholder="Search title, description, abstract, authors…">
   <button id="export-btn" class="btn">Export to Excel</button>
-  <button id="unpin-btn" class="btn" style="border-color:var(--border);font-weight:500;">Release moved circles</button>
   <div class="pick-note" id="pick-note"></div>
   <div id="facets"></div>
 </div>
@@ -182,11 +181,6 @@ function init(data){
   document.getElementById('view-ds').onclick = () => setView('datasets');
   document.getElementById('view-pub').onclick = () => setView('publications');
   document.getElementById('export-btn').onclick = exportExcel;
-  document.getElementById('unpin-btn').onclick = () => {
-    DATA.nodes.forEach(d => { d.fx = null; d.fy = null; });
-    currentSim.nodes().forEach(d => { d.fx = null; d.fy = null; });
-    currentSim.alpha(0.6).restart();
-  };
   document.getElementById('search').addEventListener('input', function(){ searchQ = this.value.toLowerCase(); applyFilter(); });
   applyFilter();
 }
@@ -471,8 +465,8 @@ function setView(v){
   document.getElementById('view-pub').classList.toggle('on', v==='publications');
   document.getElementById('mode-wrap').style.display = v==='publications' ? 'none' : '';
   document.getElementById('hint').textContent = v==='publications'
-    ? 'Drag: move and keep in place · Scroll to zoom · Click: datasets of a publication · Shift-click: pick all its datasets'
-    : 'Drag: move and keep in place · Scroll to zoom · Click: details · Shift-click: pick for export · Double-click: open GEO';
+    ? 'Drag · Scroll to zoom · Click: datasets of a publication · Shift-click: pick all its datasets'
+    : 'Drag · Scroll to zoom · Click: details · Shift-click: pick for export · Double-click: open GEO';
   closeInfo();
   currentSim.stop();
   g.select('.links').selectAll('*').remove();
@@ -559,7 +553,7 @@ function closeInfo(){ document.getElementById('info').style.display = 'none'; }
 function drag(getSim){
   function started(ev,d){ const sim=getSim(); if(!ev.active) sim.alphaTarget(0.2).restart(); d.fx=d.x; d.fy=d.y; }
   function dragged(ev,d){ d.fx=ev.x; d.fy=ev.y; }
-  function ended(ev,d){ const sim=getSim(); if(!ev.active) sim.alphaTarget(0); /* keep d.fx / d.fy so the circle stays where you dropped it */ }
+  function ended(ev,d){ const sim=getSim(); if(!ev.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }
   return d3.drag().on('start',started).on('drag',dragged).on('end',ended);
 }
 </script>
