@@ -403,7 +403,7 @@ function rebuildGraph(visNodes, visEdges){
 
   // preserve existing positions where possible for smoother transitions
   const posById = new Map((currentSim.nodes()||[]).map(d => [d.id, {x:d.x, y:d.y}]));
-  visNodes.forEach(d => { const p = posById.get(d.id); if(p){ d.x=p.x; d.y=p.y; } });
+  visNodes.forEach(d => { const p = posById.get(d.id); if(p){ d.x=p.x; d.y=p.y; } d.fx=null; d.fy=null; });
 
   currentSim.stop();
   currentSim = d3.forceSimulation(visNodes)
@@ -551,9 +551,25 @@ function showInfo(d){
 function closeInfo(){ document.getElementById('info').style.display = 'none'; }
 
 function drag(getSim){
-  function started(ev,d){ const sim=getSim(); if(!ev.active) sim.alphaTarget(0.2).restart(); d.fx=d.x; d.fy=d.y; }
+  // Each drag remembers where the circle was before you touched it; on release it glides back there.
+  function started(ev,d){
+    const sim=getSim();
+    if(d.__t){ d.__t.stop(); d.__t=null; }                 // grabbed again while still gliding back
+    if(d.__hx===undefined){ d.__hx=d.x; d.__hy=d.y; }      // remember the home position
+    if(!ev.active) sim.alphaTarget(0.2).restart();
+    d.fx=d.x; d.fy=d.y;
+  }
   function dragged(ev,d){ d.fx=ev.x; d.fy=ev.y; }
-  function ended(ev,d){ const sim=getSim(); if(!ev.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }
+  function ended(ev,d){
+    const sim=getSim();
+    sim.alphaTarget(0.05).restart();                        // keep the layout ticking while the circle glides home
+    const sx=d.fx, sy=d.fy, hx=d.__hx, hy=d.__hy, t0=performance.now(), dur=450;
+    d.__t = d3.timer(() => {
+      const k=Math.min(1,(performance.now()-t0)/dur), e=1-Math.pow(1-k,3);
+      d.fx=sx+(hx-sx)*e; d.fy=sy+(hy-sy)*e;
+      if(k>=1){ d.__t.stop(); d.__t=null; d.fx=hx; d.fy=hy; d.__hx=undefined; d.__hy=undefined; getSim().alphaTarget(0); }   // stay exactly at home (pin is cleared when filters/view change)
+    });
+  }
   return d3.drag().on('start',started).on('drag',dragged).on('end',ended);
 }
 </script>
