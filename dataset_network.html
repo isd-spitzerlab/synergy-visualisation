@@ -140,14 +140,20 @@ function colorOf(d){
   return palette()[categories().indexOf(k) % palette().length];
 }
 function strokeOf(d){ return picked.has(d.id) ? '#ffd33d' : (d.geo_accession ? '#e6edf3' : '#0d1117'); }
-function strokeW(d){ return picked.has(d.id) ? 3 : (d.geo_accession ? 1.6 : 1); }
+function strokeW(d){ return picked.has(d.id) ? 3 : (d.geo_accession ? 2 : 1); }
 function updateStyles(){
   if(!nodeSel) return;
   if(view==='publications'){
-    nodeSel.select('circle.ring').attr('stroke', d => pubPicked(d) ? '#ffd33d' : 'none').attr('stroke-width', 3);
+    // GEO papers: the dark rim around the donut becomes white (no extra outline); picked papers: yellow
+    const marked = d => pubPicked(d) || d.datasets.some(x => x.geo_accession);
+    // the rim is drawn on top of the donut so it also covers the donut's own thin dark edge
+    nodeSel.select('circle.rim')
+      .attr('r', d => d.r + 1.25)
+      .style('stroke', d => pubPicked(d) ? '#ffd33d' : (d.datasets.some(x => x.geo_accession) ? '#e6edf3' : 'none'))
+      .style('stroke-width', d => marked(d) ? 3.5 : 0);
     return;
   }
-  nodeSel.select('circle').attr('fill', colorOf).attr('stroke', strokeOf).attr('stroke-width', strokeW);
+  nodeSel.select('circle').attr('fill', colorOf).style('stroke', strokeOf).style('stroke-width', strokeW);   // .style so it beats the CSS rule on '.node circle'
 }
 function modColor(m){
   const i = DATA.facets.modalities.indexOf(m);
@@ -344,7 +350,7 @@ function rebuildPubGraph(pn, pe){
 
   linkSel = g.select('.links').selectAll('line').data(pe, e => (e.source.id||e.source)+'-'+(e.target.id||e.target));
   linkSel.exit().remove();
-  linkSel = linkSel.enter().append('line').attr('class','link').attr('stroke-width',1.5).merge(linkSel);
+  linkSel = linkSel.enter().append('line').attr('class','link').attr('stroke-width',1).merge(linkSel);
 
   const nu = g.select('.nodes').selectAll('g.node').data(pn, d => d.id);   // 'g.node', not 'g': the donut's inner <g> must not join
   nu.exit().remove();
@@ -356,6 +362,7 @@ function rebuildPubGraph(pn, pe){
     });
   en.append('circle').attr('class','ring').attr('fill','#0d1117');   // solid so the donut hole is clickable
   en.append('g').attr('class','pie');
+  en.append('circle').attr('class','rim').attr('fill','none').style('pointer-events','none');
   en.append('title');
   nodeSel = en.merge(nu);
   nodeSel.select('title').text(d => d.title + '\n' + d.n + ' dataset(s): ' +
@@ -415,7 +422,7 @@ function rebuildGraph(visNodes, visEdges){
 
   linkSel = g.select('.links').selectAll('line').data(visEdges, e => (e.source.id||e.source)+'-'+(e.target.id||e.target));
   linkSel.exit().remove();
-  linkSel = linkSel.enter().append('line').attr('class','link').attr('stroke-width',1.5).merge(linkSel);
+  linkSel = linkSel.enter().append('line').attr('class','link').attr('stroke-width',1).merge(linkSel);
 
   const nodeUpdate = g.select('.nodes').selectAll('g').data(visNodes, d => d.id);
   nodeUpdate.exit().remove();
@@ -454,7 +461,7 @@ function buildLegend(){
   const extra = document.createElement('div');
   extra.className = 'item';
   extra.innerHTML = pubView
-    ? `<span>· slice = datasets per modality · centre = publication spans &gt;1 modality</span>`
+    ? `<span>· slice = datasets per modality · centre = publication spans &gt;1 modality</span><span class="sw" style="background:transparent;border:1.6px solid #e6edf3"></span><span>at least one dataset on GEO</span>`
     : `<span class="sw" style="background:transparent;border:1.6px solid #e6edf3"></span><span>on GEO</span>`;
   el.appendChild(extra);
 }

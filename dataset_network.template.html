@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dataset Network</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#151b23; --border:#2a323d; --text:#e6edf3; --muted:#8b98a5; --accent:#4f8ff7;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow:hidden;}
+  #app{position:relative;width:100vw;height:100vh;}
+  svg{width:100%;height:100%;display:block;background:radial-gradient(circle at 30% 20%, #131a24 0%, #0d1117 65%);}
+
+  .link{stroke:#ffffff;stroke-opacity:0.4;}
+  .node circle{stroke:#0d1117;stroke-width:1px;cursor:pointer;}
+
+  #title{position:absolute;top:16px;left:16px;background:var(--panel);border:1px solid var(--border);
+    border-radius:10px;padding:12px 18px;}
+  #title h1{font-size:15px;margin:0;font-weight:600;}
+  #title .sub{color:var(--muted);font-size:11.5px;margin-top:2px;}
+
+  #match-count{position:absolute;top:16px;left:280px;background:var(--panel);
+    border:1px solid var(--border);border-radius:10px;padding:12px 16px;font-size:13px;font-weight:600;}
+  #match-count .n{color:var(--accent);}
+
+  #legend{position:absolute;bottom:16px;left:16px;display:flex;flex-wrap:wrap;max-width:calc(100vw - 660px);gap:6px 14px;font-size:11.5px;color:var(--muted);
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:8px 14px;}
+  #legend .item{display:flex;align-items:center;gap:5px;}
+  #legend .sw{width:9px;height:9px;border-radius:50%;}
+  #hint{position:absolute;bottom:16px;right:322px;max-width:300px;text-align:right;color:var(--muted);font-size:11px;}
+
+  #panel{
+    position:absolute;top:16px;right:16px;width:290px;max-height:calc(100vh - 32px);overflow-y:auto;
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;font-size:13px;
+  }
+  #panel h2{font-size:13px;margin:0 0 12px 0;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+  #search{width:100%;padding:8px 10px;background:#0d1117;border:1px solid var(--border);
+    border-radius:7px;color:var(--text);font-size:12.5px;margin-bottom:14px;outline:none;}
+  #search:focus{border-color:var(--accent);}
+  .facet-group{margin-bottom:16px;}
+  .facet-title{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);
+    margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;}
+  .facet-clear{cursor:pointer;color:var(--accent);text-transform:none;font-size:10.5px;letter-spacing:0;}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;margin:3px 4px 3px 0;
+    border-radius:20px;font-size:11.5px;cursor:pointer;border:1px solid var(--border);
+    background:#0d1117;user-select:none;transition:all .12s;}
+  .chip:hover{border-color:var(--accent);}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  .chip .n{color:var(--muted);font-size:10px;}
+  .chip.active .n{color:#dbe8ff;}
+  .facet-scroll{max-height:130px;overflow-y:auto;}
+
+  #info{
+    position:absolute;top:16px;right:322px;width:300px;max-height:calc(100vh - 32px);
+    overflow-y:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:16px;font-size:13px;display:none;
+  }
+  #info h2{font-size:14px;margin:0 26px 10px 0;font-weight:600;line-height:1.35;}
+  #info .desc{color:var(--muted);font-size:12.5px;line-height:1.5;margin-bottom:12px;}
+  #info .attr-label{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;margin:10px 0 4px;}
+  #info .attr-val{font-size:12.5px;}
+  #info a, .pick-note a{color:var(--accent);text-decoration:none;}
+  #info a:hover, .pick-note a:hover{text-decoration:underline;}
+  .seg{display:flex;margin-bottom:12px;border:1px solid var(--border);border-radius:7px;overflow:hidden;}
+  .seg button{flex:1;padding:6px 8px;background:#0d1117;color:var(--muted);border:none;font-size:12px;cursor:pointer;}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:600;}
+  .btn{width:100%;padding:8px 10px;background:#0d1117;color:var(--text);border:1px solid var(--accent);
+    border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;margin-bottom:4px;}
+  .btn:hover{background:var(--accent);}
+  .pick-note{color:var(--muted);font-size:11px;margin-bottom:14px;line-height:1.4;}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px;}
+  .ds-row{display:flex;gap:7px;align-items:flex-start;margin:6px 0;font-size:12px;line-height:1.35;cursor:pointer;}
+  .ds-row:hover .t{color:var(--accent);}
+  .ds-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none;}
+  #info .close{position:absolute;top:12px;right:14px;cursor:pointer;color:var(--muted);font-size:18px;background:none;border:none;}
+</style>
+</head>
+<body>
+<div id="app">
+<svg id="graph"><g class="zoom-layer"><g class="links"></g><g class="nodes"></g></g></svg>
+
+<div id="title"><h1>Dataset Network</h1><div class="sub"><span id="total-n"></span> datasets · lines = shared data type, organism or topic</div></div>
+<div id="match-count"><span class="n" id="match-n"></span> / <span id="total-n2"></span> <span id="match-unit">datasets shown</span></div>
+<div id="legend"></div>
+<div id="hint">Drag · Scroll to zoom · Click: details · Shift-click: pick for export · Double-click: open GEO</div>
+
+<div id="info">
+  <button class="close" onclick="closeInfo()">&times;</button>
+  <div id="info-content"></div>
+</div>
+
+<div id="panel">
+  <h2>Filter</h2>
+  <div class="lbl">View</div>
+  <div class="seg"><button id="view-ds" class="on">Datasets</button><button id="view-pub">Publications</button></div>
+  <div id="mode-wrap">
+    <div class="lbl">Colour / cluster by</div>
+    <div class="seg"><button id="mode-dt" class="on">Data type</button><button id="mode-mod">Modality</button></div>
+  </div>
+  <input id="search" type="text" placeholder="Search title, description, abstract, authors…">
+  <button id="export-btn" class="btn">Export to Excel</button>
+  <div class="pick-note" id="pick-note"></div>
+  <div id="facets"></div>
+</div>
+</div>
+
+<script>
+const COLORS = ['#4f8ff7','#3fc989','#e8598a','#f2b84b','#a78bfa','#f97066','#38bdf8'];
+const MOD_COLORS = ['#4f8ff7','#38bdf8','#a78bfa','#7c9cc4','#3fc989','#f2b84b','#f97066','#e8598a','#c9a36a','#8b98a5'];
+
+// Fill this in once you know your SEEK address, e.g. "https://seek.example.org" (no trailing slash).
+// While empty, the Excel export has no SEEK column and the info panel shows no SEEK link.
+const SEEK_BASE_URL = "";
+const GEO_BASE = "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=";
+
+let DATA = null;
+let svg, g, linkSel, nodeSel, currentSim;
+let selected = { data_types:new Set(), modalities:new Set(), repositories:new Set(), organisms:new Set(), keywords:new Set(), authors:new Set() };
+let colorMode = 'data_types';   // or 'modalities'
+let picked = new Set();
+let visibleNodes = [];
+let view = 'datasets';   // or 'publications'
+let allPubs = 0;
+let searchQ = '';
+
+DATA = /*__DATA__*/null;
+
+init(DATA);
+
+function categories(){ return colorMode==='modalities' ? DATA.facets.modalities : DATA.facets.data_types; }
+function palette(){ return colorMode==='modalities' ? MOD_COLORS : COLORS; }
+function keyOf(d){ const a = d[colorMode]; return a && a[0]; }
+function colorOf(d){
+  const k = keyOf(d);
+  if(!k) return '#5b6572';
+  return palette()[categories().indexOf(k) % palette().length];
+}
+function strokeOf(d){ return picked.has(d.id) ? '#ffd33d' : (d.geo_accession ? '#e6edf3' : '#0d1117'); }
+function strokeW(d){ return picked.has(d.id) ? 3 : (d.geo_accession ? 2 : 1); }
+function updateStyles(){
+  if(!nodeSel) return;
+  if(view==='publications'){
+    // GEO papers: the dark rim around the donut becomes white (no extra outline); picked papers: yellow
+    const marked = d => pubPicked(d) || d.datasets.some(x => x.geo_accession);
+    // the rim is drawn on top of the donut so it also covers the donut's own thin dark edge
+    nodeSel.select('circle.rim')
+      .attr('r', d => d.r + 1.25)
+      .style('stroke', d => pubPicked(d) ? '#ffd33d' : (d.datasets.some(x => x.geo_accession) ? '#e6edf3' : 'none'))
+      .style('stroke-width', d => marked(d) ? 3.5 : 0);
+    return;
+  }
+  nodeSel.select('circle').attr('fill', colorOf).style('stroke', strokeOf).style('stroke-width', strokeW);   // .style so it beats the CSS rule on '.node circle'
+}
+function modColor(m){
+  const i = DATA.facets.modalities.indexOf(m);
+  return MOD_COLORS[(i < 0 ? MOD_COLORS.length - 1 : i) % MOD_COLORS.length];
+}
+function esc(t){ return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function setCounts(n, total, unit){
+  document.getElementById('match-n').textContent = n;
+  document.getElementById('total-n2').textContent = total;
+  document.getElementById('match-unit').textContent = unit;
+}
+
+function init(data){
+  const width = window.innerWidth, height = window.innerHeight;
+  svg = d3.select('#graph');
+  g = svg.select('.zoom-layer');
+  svg.call(d3.zoom().scaleExtent([0.2, 6]).on('zoom', ev => g.attr('transform', ev.transform)));
+  svg.on('click', () => closeInfo());
+
+  currentSim = d3.forceSimulation([]);
+  linkSel = g.select('.links').selectAll('line');
+  nodeSel = g.select('.nodes').selectAll('g');
+
+  document.getElementById('total-n').textContent = data.nodes.length;
+  document.getElementById('total-n2').textContent = data.nodes.length;
+  allPubs = new Set(data.nodes.filter(d => d.publication).map(d => d.publication)).size;
+  buildFacets(data.facets);
+  buildLegend();
+  document.getElementById('mode-dt').onclick = () => setMode('data_types');
+  document.getElementById('mode-mod').onclick = () => setMode('modalities');
+  document.getElementById('view-ds').onclick = () => setView('datasets');
+  document.getElementById('view-pub').onclick = () => setView('publications');
+  document.getElementById('export-btn').onclick = exportExcel;
+  document.getElementById('search').addEventListener('input', function(){ searchQ = this.value.toLowerCase(); applyFilter(); });
+  applyFilter();
+}
+
+function clusterForce(nodes, allTypes, width, height){  // allTypes = categories of the current colour mode
+  const centers = {};
+  const cols = Math.ceil(Math.sqrt(allTypes.length+1));
+  allTypes.forEach((t,i)=>{
+    centers[t] = { x: width*(0.25+0.5*((i%cols)/(cols-1||1))), y: height*(0.25+0.5*(Math.floor(i/cols)/(cols-1||1))) };
+  });
+  centers['__none__'] = {x: width/2, y: height/2};
+  return function(alpha){
+    for(const n of nodes){
+      const key = keyOf(n) || '__none__';
+      const c = centers[key] || centers['__none__'];
+      n.vx += (c.x - n.x) * 0.015 * alpha;
+      n.vy += (c.y - n.y) * 0.015 * alpha;
+    }
+  };
+}
+
+function buildFacets(facets){
+  const container = document.getElementById('facets');
+  container.innerHTML = '';
+  const groups = [
+    {key:'data_types', label:'Data type', list: facets.data_types},
+    {key:'modalities', label:'Modality', list: facets.modalities},
+    {key:'repositories', label:'Public repository', list: facets.repositories},
+    {key:'organisms', label:'Organism', list: facets.organisms},
+    {key:'authors', label:'Author', list: facets.authors, scroll:true},
+    {key:'keywords', label:'Topic', list: facets.keywords, scroll:true},
+  ];
+  groups.forEach(grp => {
+    const div = document.createElement('div');
+    div.className = 'facet-group';
+    div.innerHTML = `<div class="facet-title">${grp.label} <span class="facet-clear" data-clear="${grp.key}">clear</span></div>`;
+    const wrap = document.createElement('div');
+    if(grp.scroll) wrap.className = 'facet-scroll';
+    grp.list.forEach(val => {
+      const count = DATA.nodes.filter(n => (n[grp.key]||[]).includes(val)).length;
+      const chip = document.createElement('span');
+      chip.className = 'chip' + (selected[grp.key].has(val) ? ' active' : '');
+      chip.textContent = val.replace(/_/g,' ');
+      const nSpan = document.createElement('span'); nSpan.className='n'; nSpan.textContent=' '+count;
+      chip.appendChild(nSpan);
+      chip.onclick = () => {
+        if(selected[grp.key].has(val)) selected[grp.key].delete(val); else selected[grp.key].add(val);
+        chip.classList.toggle('active');
+        applyFilter();
+      };
+      wrap.appendChild(chip);
+    });
+    div.appendChild(wrap);
+    container.appendChild(div);
+  });
+  container.querySelectorAll('.facet-clear').forEach(el => {
+    el.onclick = () => { selected[el.dataset.clear].clear(); buildFacets(DATA.facets); applyFilter(); };
+  });
+}
+
+function searchText(d){
+  if(d.__hay === undefined){
+    d.__hay = [d.title, d.description_full || d.description, d.abstract, d.publication,
+               (d.authors||[]).join(' '), (d.organisms||[]).join(' '), (d.data_types||[]).join(' '),
+               (d.modalities||[]).join(' '), (d.keywords||[]).join(' '), d.geo_accession]
+              .filter(Boolean).join(' \n ').toLowerCase();
+  }
+  return d.__hay;
+}
+
+function applyFilter(){
+  const keys = Object.keys(selected);
+  const anySelected = keys.some(k => selected[k].size) || searchQ;
+
+  DATA.nodes.forEach(d => {
+    let matches = true;
+    for(const k of keys){
+      if(selected[k].size) matches = matches && (d[k]||[]).some(v => selected[k].has(v));
+    }
+    if(searchQ) matches = matches && searchText(d).includes(searchQ);
+    d.__match = matches;
+  });
+
+  const visibleNodes_ = anySelected ? DATA.nodes.filter(d => d.__match) : DATA.nodes;
+  visibleNodes = visibleNodes_;
+  const visibleIds = new Set(visibleNodes_.map(d => d.id));
+  const visibleEdges = DATA.edges.filter(e => {
+    const s = e.source.id || e.source, t = e.target.id || e.target;
+    return visibleIds.has(s) && visibleIds.has(t);
+  });
+
+  if(view === 'publications'){
+    const p = buildPubs(visibleNodes_, visibleEdges);
+    rebuildPubGraph(p.nodes, p.edges);
+    setCounts(p.nodes.length, allPubs, 'publications shown');
+  } else {
+    rebuildGraph(visibleNodes_, visibleEdges);
+    setCounts(visibleNodes_.length, DATA.nodes.length, 'datasets shown');
+  }
+  updateExportLabel();
+}
+
+// ---- publication plane: one node per publication, donut = its datasets split by modality
+function buildPubs(visNodes, visEdges){
+  const byPub = new Map();
+  visNodes.forEach(d => {
+    if(!d.publication) return;
+    let p = byPub.get(d.publication);
+    if(!p){ p = {id:'pub:'+d.publication, title:d.publication, datasets:[], counts:{}}; byPub.set(d.publication, p); }
+    p.datasets.push(d);
+    const m = (d.modalities && d.modalities[0]) || 'Other';
+    p.counts[m] = (p.counts[m] || 0) + 1;
+  });
+  const nodes = [...byPub.values()];
+  nodes.forEach(p => { p.n = p.datasets.length; p.nmods = Object.keys(p.counts).length; });
+  const pubOf = new Map();
+  nodes.forEach(p => p.datasets.forEach(d => pubOf.set(d.id, p.id)));
+  const seen = new Set(), edges = [];
+  visEdges.forEach(e => {
+    const s = pubOf.get(e.source.id || e.source), t = pubOf.get(e.target.id || e.target);
+    if(!s || !t || s === t) return;
+    const k = s < t ? s+'|'+t : t+'|'+s;
+    if(seen.has(k)) return;
+    seen.add(k); edges.push({source:s, target:t});
+  });
+  return {nodes, edges};
+}
+
+function drawPie(sel, d){
+  const order = m => { const i = DATA.facets.modalities.indexOf(m); return i < 0 ? 99 : i; };
+  const entries = Object.entries(d.counts).sort((a,b) => order(a[0]) - order(b[0]));
+  const arcs = d3.pie().sort(null).value(e => e[1])(entries);
+  const arc = d3.arc().innerRadius(d.r * 0.5).outerRadius(d.r);
+  const paths = sel.selectAll('path').data(arcs);
+  paths.exit().remove();
+  paths.enter().append('path').merge(paths)
+    .attr('d', arc).attr('fill', a => modColor(a.data[0])).attr('stroke', '#0d1117').attr('stroke-width', 1);
+}
+
+function rebuildPubGraph(pn, pe){
+  const width = window.innerWidth, height = window.innerHeight;
+  const cx = (width - 330) / 2, cy = height / 2;          // centre of the area not covered by the filter panel
+  const R = Math.min(cx, cy) * 0.8;
+  const posById = new Map((currentSim.nodes()||[]).map(d => [d.id, {x:d.x, y:d.y}]));
+  const singles = pn.filter(d => d.nmods <= 1);
+  pn.forEach(d => {
+    d.r = 9 + 4*Math.sqrt(d.n);
+    const prev = posById.get(d.id);
+    if(prev){ d.x = prev.x; d.y = prev.y; return; }
+    if(d.nmods > 1){ d.x = cx + (Math.random()-0.5)*40; d.y = cy + (Math.random()-0.5)*40; }
+    else { const ang = 2*Math.PI*singles.indexOf(d)/Math.max(1, singles.length); d.x = cx + R*Math.cos(ang); d.y = cy + R*Math.sin(ang); }
+  });
+
+  currentSim.stop();
+  currentSim = d3.forceSimulation(pn)
+    .force('link', d3.forceLink(pe).id(d => d.id).distance(70).strength(0.002))
+    .force('charge', d3.forceManyBody().strength(-30))
+    .force('collide', d3.forceCollide().radius(d => d.r + 3))
+    // publications spanning >1 modality sit in the centre, single-modality ones form the outer ring
+    .force('radial', d3.forceRadial(d => d.nmods > 1 ? 0 : R, cx, cy).strength(0.35));
+
+  linkSel = g.select('.links').selectAll('line').data(pe, e => (e.source.id||e.source)+'-'+(e.target.id||e.target));
+  linkSel.exit().remove();
+  linkSel = linkSel.enter().append('line').attr('class','link').attr('stroke-width',1).merge(linkSel);
+
+  const nu = g.select('.nodes').selectAll('g.node').data(pn, d => d.id);   // 'g.node', not 'g': the donut's inner <g> must not join
+  nu.exit().remove();
+  const en = nu.enter().append('g').attr('class','node')
+    .call(drag(() => currentSim))
+    .on('click', (ev,d) => {
+      ev.stopPropagation();
+      if(ev.shiftKey){ togglePickPub(d); } else { showPubInfo(d); }
+    });
+  en.append('circle').attr('class','ring').attr('fill','#0d1117');   // solid so the donut hole is clickable
+  en.append('g').attr('class','pie');
+  en.append('circle').attr('class','rim').attr('fill','none').style('pointer-events','none');
+  en.append('title');
+  nodeSel = en.merge(nu);
+  nodeSel.select('title').text(d => d.title + '\n' + d.n + ' dataset(s): ' +
+    Object.entries(d.counts).map(([m,c]) => m + ' ' + c).join(', '));
+  nodeSel.select('circle.ring').attr('r', d => d.r + 3);
+  nodeSel.each(function(d){ drawPie(d3.select(this).select('g.pie'), d); });
+  updateStyles();
+
+  currentSim.on('tick', () => {
+    linkSel.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+    nodeSel.attr('transform', d=>`translate(${d.x},${d.y})`);
+  });
+}
+
+function pubPicked(p){ return p.n > 0 && p.datasets.every(d => picked.has(d.id)); }
+function togglePickPub(p){
+  if(pubPicked(p)) p.datasets.forEach(d => picked.delete(d.id));
+  else p.datasets.forEach(d => picked.add(d.id));
+  updateStyles();
+  updateExportLabel();
+}
+
+function showPubInfo(p){
+  const panel = document.getElementById('info');
+  panel.style.display = 'block';
+  const mods = Object.entries(p.counts).map(([m,c]) =>
+    `<span style="white-space:nowrap;margin-right:10px;"><span class="ds-dot" style="display:inline-block;background:${modColor(m)}"></span> ${esc(m)} ${c}</span>`).join(' ');
+  let html = `<h2>${esc(p.title)}</h2>`;
+  html += `<div class="desc">${p.n} dataset${p.n>1?'s':''} · ${p.nmods} modalit${p.nmods>1?'ies':'y'}</div>`;
+  html += `<div class="attr-val" style="line-height:1.9;">${mods}</div>`;
+  html += `<div class="attr-label">Datasets (click for details)</div>`;
+  p.datasets.forEach(d => {
+    const m = (d.modalities && d.modalities[0]) || 'Other';
+    html += `<div class="ds-row" data-id="${esc(d.id)}"><span class="ds-dot" style="background:${modColor(m)}"></span><span class="t">${esc(d.title)}<br><span style="color:var(--muted)">${esc(m)}${d.geo_accession ? ' · ' + esc(d.geo_accession) : ''}</span></span></div>`;
+  });
+  document.getElementById('info-content').innerHTML = html;
+  document.querySelectorAll('#info .ds-row').forEach(el => {
+    el.onclick = () => { const d = DATA.nodes.find(x => String(x.id) === el.dataset.id); if(d) showInfo(d); };
+  });
+}
+
+function rebuildGraph(visNodes, visEdges){
+  const width = window.innerWidth, height = window.innerHeight;
+  const allTypes = categories();
+
+  // preserve existing positions where possible for smoother transitions
+  const posById = new Map((currentSim.nodes()||[]).map(d => [d.id, {x:d.x, y:d.y}]));
+  visNodes.forEach(d => { const p = posById.get(d.id); if(p){ d.x=p.x; d.y=p.y; } d.fx=null; d.fy=null; });
+
+  currentSim.stop();
+  currentSim = d3.forceSimulation(visNodes)
+    .force('link', d3.forceLink(visEdges).id(d=>d.id).distance(60).strength(0.05))
+    .force('charge', d3.forceManyBody().strength(-45))
+    .force('center', d3.forceCenter(width/2, height/2))
+    .force('collide', d3.forceCollide().radius(9))
+    .force('cluster', clusterForce(visNodes, allTypes, width, height));
+
+  linkSel = g.select('.links').selectAll('line').data(visEdges, e => (e.source.id||e.source)+'-'+(e.target.id||e.target));
+  linkSel.exit().remove();
+  linkSel = linkSel.enter().append('line').attr('class','link').attr('stroke-width',1).merge(linkSel);
+
+  const nodeUpdate = g.select('.nodes').selectAll('g').data(visNodes, d => d.id);
+  nodeUpdate.exit().remove();
+  const entered = nodeUpdate.enter().append('g').attr('class','node')
+    .call(drag(() => currentSim))
+    .on('click', (ev,d) => {
+      ev.stopPropagation();
+      if(ev.shiftKey){ togglePick(d); } else { showInfo(d); }
+    })
+    .on('dblclick', (ev,d) => {
+      ev.stopPropagation();
+      if(d.geo_accession) window.open(GEO_BASE + d.geo_accession, '_blank', 'noopener');
+    });
+  entered.append('circle').attr('r', 7);
+  nodeSel = entered.merge(nodeUpdate);
+  updateStyles();
+
+  currentSim.on('tick', () => {
+    linkSel.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+    nodeSel.attr('transform', d=>`translate(${d.x},${d.y})`);
+  });
+}
+
+function buildLegend(){
+  const el = document.getElementById('legend');
+  el.innerHTML = '';
+  const pubView = view === 'publications';
+  const cats = pubView ? DATA.facets.modalities : categories();
+  const pal = pubView ? MOD_COLORS : palette();
+  cats.forEach((t,i) => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    item.innerHTML = `<span class="sw" style="background:${pal[i%pal.length]}"></span><span>${t.replace(/_/g,' ')}</span>`;
+    el.appendChild(item);
+  });
+  const extra = document.createElement('div');
+  extra.className = 'item';
+  extra.innerHTML = pubView
+    ? `<span>· slice = datasets per modality · centre = publication spans &gt;1 modality</span><span class="sw" style="background:transparent;border:1.6px solid #e6edf3"></span><span>at least one dataset on GEO</span>`
+    : `<span class="sw" style="background:transparent;border:1.6px solid #e6edf3"></span><span>on GEO</span>`;
+  el.appendChild(extra);
+}
+
+function setView(v){
+  view = v;
+  document.getElementById('view-ds').classList.toggle('on', v==='datasets');
+  document.getElementById('view-pub').classList.toggle('on', v==='publications');
+  document.getElementById('mode-wrap').style.display = v==='publications' ? 'none' : '';
+  document.getElementById('hint').textContent = v==='publications'
+    ? 'Drag · Scroll to zoom · Click: datasets of a publication · Shift-click: pick all its datasets'
+    : 'Drag · Scroll to zoom · Click: details · Shift-click: pick for export · Double-click: open GEO';
+  closeInfo();
+  currentSim.stop();
+  g.select('.links').selectAll('*').remove();
+  g.select('.nodes').selectAll('*').remove();
+  currentSim = d3.forceSimulation([]);
+  nodeSel = g.select('.nodes').selectAll('g');
+  buildLegend();
+  applyFilter();
+}
+
+function setMode(mode){
+  colorMode = mode;
+  document.getElementById('mode-dt').classList.toggle('on', mode==='data_types');
+  document.getElementById('mode-mod').classList.toggle('on', mode==='modalities');
+  buildLegend();
+  applyFilter();
+}
+
+function togglePick(d){
+  if(picked.has(d.id)) picked.delete(d.id); else picked.add(d.id);
+  updateStyles();
+  updateExportLabel();
+}
+
+function updateExportLabel(){
+  const n = picked.size || (view==='publications' ? visibleNodes.filter(d => d.publication).length : visibleNodes.length);
+  document.getElementById('export-btn').textContent = `Export ${n} to Excel`;
+  const note = document.getElementById('pick-note');
+  note.innerHTML = picked.size
+    ? `${picked.size} picked · <a href="#" id="clear-picks">clear picks</a>`
+    : 'Exports all shown datasets. Shift-click nodes to pick specific ones.';
+  const c = document.getElementById('clear-picks');
+  if(c) c.onclick = ev => { ev.preventDefault(); picked.clear(); updateStyles(); updateExportLabel(); };
+}
+
+function exportExcel(){
+  if(typeof XLSX === 'undefined'){ alert('Excel library did not load (offline?).'); return; }
+  let list;
+  if(picked.size) list = DATA.nodes.filter(d => picked.has(d.id));
+  else if(view === 'publications') list = visibleNodes.filter(d => d.publication);
+  else list = visibleNodes;
+  if(!list.length) return;
+  const header = ['Dataset ID','Title','Publication','Data type','Modality','Organism','Contributors','GEO accession','GEO link'];
+  if(SEEK_BASE_URL) header.push('SEEK link');
+  const clean = arr => (arr||[]).join('; ').replace(/_/g,' ');
+  const aoa = [header].concat(list.map(d => {
+    const row = [d.id, d.title, d.publication||'', clean(d.data_types), clean(d.modalities), clean(d.organisms),
+                 (d.authors||[]).join('; '), d.geo_accession||'', d.geo_accession ? GEO_BASE + d.geo_accession : ''];
+    if(SEEK_BASE_URL) row.push(`${SEEK_BASE_URL}/data_files/${d.id}`);
+    return row;
+  }));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const linkCols = [8].concat(SEEK_BASE_URL ? [9] : []);
+  for(let r = 1; r < aoa.length; r++){
+    linkCols.forEach(c => {
+      const url = aoa[r][c];
+      if(url){ const cell = ws[XLSX.utils.encode_cell({r, c})]; cell.l = { Target: url, Tooltip: url }; }
+    });
+  }
+  ws['!cols'] = [{wch:10},{wch:60},{wch:60},{wch:18},{wch:26},{wch:18},{wch:40},{wch:14},{wch:50}].concat(SEEK_BASE_URL ? [{wch:50}] : []);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Datasets');
+  XLSX.writeFile(wb, `synergy_datasets_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+function showInfo(d){
+  const panel = document.getElementById('info');
+  panel.style.display = 'block';
+  let html = `<h2>${d.title}</h2>`;
+  if(d.description) html += `<div class="desc">${d.description}</div>`;
+  if(d.abstract) html += `<div class="attr-label">Abstract</div><div class="attr-val" style="color:var(--muted);line-height:1.5;">${d.abstract}</div>`;
+  if(d.publication) html += `<div class="attr-label">Publication</div><div class="attr-val">${d.publication}</div>`;
+  if(d.modalities && d.modalities.length) html += `<div class="attr-label">Modality</div><div class="attr-val">${d.modalities.join(', ')}</div>`;
+  if(d.geo_accession) html += `<div class="attr-label">GEO</div><div class="attr-val"><a href="${GEO_BASE}${d.geo_accession}" target="_blank" rel="noopener">${d.geo_accession} ↗</a></div>`;
+  if(SEEK_BASE_URL) html += `<div class="attr-label">SEEK</div><div class="attr-val"><a href="${SEEK_BASE_URL}/data_files/${d.id}" target="_blank" rel="noopener">Open in SEEK ↗</a></div>`;
+  if(d.data_types && d.data_types.length) html += `<div class="attr-label">Data type</div><div class="attr-val">${d.data_types.join(', ').replace(/_/g,' ')}</div>`;
+  if(d.organisms && d.organisms.length) html += `<div class="attr-label">Organism</div><div class="attr-val">${d.organisms.join(', ')}</div>`;
+  if(d.authors && d.authors.length) html += `<div class="attr-label">Contributor</div><div class="attr-val">${d.authors.join(', ')}</div>`;
+  if(d.keywords && d.keywords.length) html += `<div class="attr-label">Topics</div><div class="attr-val">${d.keywords.join(', ')}</div>`;
+  document.getElementById('info-content').innerHTML = html;
+}
+function closeInfo(){ document.getElementById('info').style.display = 'none'; }
+
+function drag(getSim){
+  // Each drag remembers where the circle was before you touched it; on release it glides back there.
+  function started(ev,d){
+    const sim=getSim();
+    if(d.__t){ d.__t.stop(); d.__t=null; }                 // grabbed again while still gliding back
+    if(d.__hx===undefined){ d.__hx=d.x; d.__hy=d.y; }      // remember the home position
+    if(!ev.active) sim.alphaTarget(0.2).restart();
+    d.fx=d.x; d.fy=d.y;
+  }
+  function dragged(ev,d){ d.fx=ev.x; d.fy=ev.y; }
+  function ended(ev,d){
+    const sim=getSim();
+    sim.alphaTarget(0.05).restart();                        // keep the layout ticking while the circle glides home
+    const sx=d.fx, sy=d.fy, hx=d.__hx, hy=d.__hy, t0=performance.now(), dur=450;
+    d.__t = d3.timer(() => {
+      const k=Math.min(1,(performance.now()-t0)/dur), e=1-Math.pow(1-k,3);
+      d.fx=sx+(hx-sx)*e; d.fy=sy+(hy-sy)*e;
+      if(k>=1){ d.__t.stop(); d.__t=null; d.fx=hx; d.fy=hy; d.__hx=undefined; d.__hy=undefined; getSim().alphaTarget(0); }   // stay exactly at home (pin is cleared when filters/view change)
+    });
+  }
+  return d3.drag().on('start',started).on('drag',dragged).on('end',ended);
+}
+</script>
+</body>
+</html>
